@@ -79,3 +79,18 @@ export interface PaginatedResponse<T> {
   limit: number
   data: T[]
 }
+
+export interface MoviePurchase {
+  id: number
+  user_id: number
+  movie_id: number
+  price: number
+  purchased_at: string
+  expires_at: string
+}
+
+export interface PurchaseVipResponse {
+  message: string
+  balance: number
+  purchase: MoviePurchase
+}

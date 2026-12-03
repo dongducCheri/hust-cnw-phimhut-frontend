@@ -67,26 +67,6 @@
   font-weight: 600;
 }
 
-.account-vip-action {
-  margin-top: 28px;
-  display: flex;
-  justify-content: center;
-}
-
-.account-vip-btn {
-  padding: 10px 20px;
-  border-radius: var(--radius-sm);
-  background-color: #1d4ed8;
-  color: #ffffff;
-  font-size: 0.92rem;
-  font-weight: 600;
-  transition: background-color 0.2s ease;
-}
-
-.account-vip-btn:hover {
-  background-color: #2563eb;
-}
-
 .account-vip-list {
   margin-top: 32px;
 }
@@ -96,6 +76,34 @@
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 12px;
+}
+
+.account-vip-items {
+  list-style-type: disc;
+  padding-left: 24px;
+  margin-bottom: 16px;
+}
+
+.account-vip-item {
+  color: #ffffff;
+  font-size: 0.96rem;
+  line-height: 1.8;
+}
+
+.account-vip-item-link {
+  color: #3b82f6;
+  font-weight: 500;
+  transition: color 0.2s ease, text-decoration 0.2s ease;
+}
+
+.account-vip-item-link:hover {
+  color: #60a5fa;
+  text-decoration: underline;
+}
+
+.account-vip-item-date {
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
 .account-vip-empty {
