@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { MovieSummary, MovieDetail, MovieFilterParams, PaginatedResponse, Genre } from '../types/movie'
+import type { MovieSummary, MovieDetail, MovieFilterParams, PaginatedResponse, Genre, PurchaseVipResponse } from '../types/movie'
 
 export const movieApi = {
   // Lấy danh sách phim có bộ lọc từ Backend
@@ -29,5 +29,13 @@ export const movieApi = {
     if (Array.isArray(res)) return res
     if (res && Array.isArray(res.data)) return res.data
     return []
+  },
+
+  // Kích hoạt VIP mode (thuê lẻ phim) cho người dùng hiện tại
+  async purchaseVip(movieId: number | string, token: string): Promise<PurchaseVipResponse> {
+    return await apiClient<PurchaseVipResponse>(`/movies/${movieId}/purchase`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
   }
 }

@@ -82,7 +82,21 @@ export function App() {
           element={<MovieCatalogPage onSelectMovie={(id) => navigate(`/movies/${id}`)} />}
         />
         <Route path="/movies/:id" element={<MovieDetailPage />} />
-        <Route path="/watch/:id" element={<WatchPage currentUser={currentUser} />} />
+        <Route
+          path="/watch/:id"
+          element={
+            <WatchPage
+              currentUser={currentUser}
+              onUpdateBalance={(balance) => {
+                setCurrentUser((prev) => (prev ? { ...prev, balance } : prev))
+                const token = localStorage.getItem('token')
+                if (token) {
+                  authApi.me(token).then((user) => setCurrentUser(user)).catch(() => {})
+                }
+              }}
+            />
+          }
+        />
         <Route
           path="/login"
           element={<AuthPage initialMode="login" onSuccess={handleAuthSuccess} />}
@@ -95,7 +109,7 @@ export function App() {
           path="/settings"
           element={
             !authChecked ? null : currentUser ? (
-              <AccountPage user={currentUser} />
+              <AccountPage user={currentUser} onUserRefresh={setCurrentUser} />
             ) : (
               <Navigate to="/login" replace />
             )
