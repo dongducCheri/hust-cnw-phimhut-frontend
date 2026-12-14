@@ -4,13 +4,15 @@ import './Navbar.css'
 
 interface NavbarProps {
   onGoHome?: () => void
-  onSelectCategory?: (category: string) => void
-  activeCategory?: string
   currentUser?: UserProfile | null
+  searchQuery?: string
+  onSearchChange?: (query: string) => void
   onOpenAuth?: (mode: 'login' | 'signup') => void
   onOpenAccount?: () => void
   onOpenAdminAddMovie?: () => void
   isAdminAddMovieActive?: boolean
+  onOpenAdminUsers?: () => void
+  isAdminUsersActive?: boolean
   onLogout?: () => void
 }
 
@@ -24,25 +26,22 @@ function getInitials(name: string): string {
 
 export const Navbar: React.FC<NavbarProps> = ({
   onGoHome,
-  onSelectCategory,
-  activeCategory = 'trending',
   currentUser,
+  searchQuery = '',
+  onSearchChange,
   onOpenAuth,
   onOpenAccount,
   onOpenAdminAddMovie,
   isAdminAddMovieActive = false,
+  onOpenAdminUsers,
+  isAdminUsersActive = false,
   onLogout,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
-  const navItems = [
-    { id: 'trending', label: 'Trending' },
-    { id: 'single', label: 'Phim Lẻ' },
-    { id: 'series', label: 'Phim Bộ' },
-    { id: 'faq', label: 'FAQ' },
-    { id: 'app_tv', label: 'App TV' },
-  ]
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -54,6 +53,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    if (searchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 0)
+    }
+  }, [searchOpen])
+
   return (
     <header className="navbar-container">
       <div className="navbar-inner">
@@ -63,39 +68,75 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="brand-name">Phim<span className="brand-highlight">Hut</span></span>
         </div>
 
-        {/* Center: Navigation Links */}
-        <nav className="navbar-links">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              className={`nav-link ${activeCategory === item.id ? 'active' : ''}`}
-              onClick={() => onSelectCategory?.(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
         {/* Right: Actions */}
         <div className="navbar-actions">
           {currentUser?.role === 'admin' && (
-            <button
-              type="button"
-              className={`navbar-admin-btn ${isAdminAddMovieActive ? 'active' : ''}`}
-              onClick={onOpenAdminAddMovie}
-              title="Thêm phim mới từ TMDb"
-            >
-              <span>+ Thêm phim</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className={`navbar-admin-btn ${isAdminAddMovieActive ? 'active' : ''}`}
+                onClick={onOpenAdminAddMovie}
+                title="Thêm phim mới từ TMDb"
+              >
+                <span>+ Thêm phim</span>
+              </button>
+              <button
+                type="button"
+                className={`navbar-admin-btn ${isAdminUsersActive ? 'active' : ''}`}
+                onClick={onOpenAdminUsers}
+                title="Quản lý tài khoản người dùng"
+              >
+                <span>Quản lý User</span>
+              </button>
+            </>
           )}
 
-          {/* Search Icon */}
-          <button className="icon-btn search-btn" title="Tìm kiếm">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </button>
+          {/* Search Box & Icon */}
+          <div className="navbar-search-wrap">
+            {searchOpen && (
+              <div className="navbar-search-box">
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  className="navbar-search-input"
+                  placeholder="Tìm tên phim..."
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange?.(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      onSearchChange?.('')
+                      setSearchOpen(false)
+                    }
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="navbar-search-clear"
+                    title="Xóa tìm kiếm"
+                    onClick={() => {
+                      onSearchChange?.('')
+                      searchInputRef.current?.focus()
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              className={`icon-btn search-btn ${searchOpen ? 'active' : ''}`}
+              title="Tìm kiếm phim"
+              onClick={() => setSearchOpen((prev) => !prev)}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
+          </div>
 
           {/* Auth / User Avatar */}
           {currentUser ? (

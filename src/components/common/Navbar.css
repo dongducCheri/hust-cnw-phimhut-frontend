@@ -111,9 +111,54 @@
   transition: all 0.2s ease;
 }
 
-.icon-btn:hover {
+.icon-btn:hover,
+.icon-btn.active {
   color: #fff;
   background-color: var(--bg-elevated);
+}
+
+.navbar-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.navbar-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.navbar-search-input {
+  width: 260px;
+  padding: 8px 30px 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #161d2f;
+  color: #fff;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.navbar-search-input:focus {
+  border-color: var(--accent-yellow);
+}
+
+.navbar-search-clear {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.navbar-search-clear:hover {
+  color: #fff;
 }
 
 .user-profile {

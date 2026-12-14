@@ -51,3 +51,71 @@ export interface CompleteUploadResponse {
   transcode_enqueued: boolean
   transcode_error?: string
 }
+
+export interface AdminUser {
+  id: number
+  name: string
+  email: string
+  role: 'user' | 'admin'
+  balance: number
+  is_locked: boolean
+  total_spent: number
+  purchases_count: number
+  active_vip_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface TopSpender {
+  id: number
+  name: string
+  email: string
+  total_spent: number
+  purchases_count: number
+}
+
+export interface RevenueByDay {
+  date: string
+  revenue: number
+  purchases_count: number
+}
+
+export interface AdminUsersSummary {
+  total_users: number
+  active_users: number
+  banned_users: number
+  total_revenue: number
+  total_balance: number
+  active_vip_subscriptions: number
+  top_spenders: TopSpender[]
+  revenue_by_day: RevenueByDay[]
+}
+
+export interface AdminUsersResponse {
+  summary: AdminUsersSummary
+  users: AdminUser[]
+}
+
+export interface AdminUserPurchase {
+  id: number
+  movie_id: number
+  movie_title: string | null
+  price: number
+  purchased_at: string
+  expires_at: string
+  active: boolean
+}
+
+export interface AdminUserDetailResponse {
+  user: AdminUser
+  purchases: AdminUserPurchase[]
+}
+
+export interface AdminUserPayload {
+  name: string
+  email: string
+  password?: string
+  role: 'user' | 'admin'
+  balance: number
+  is_locked: boolean
+}

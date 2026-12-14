@@ -11,6 +11,7 @@ export interface UserProfile {
   name: string
   role: string
   balance: number
+  is_locked?: boolean
   active_vip_movies?: ActiveVipMovie[]
 }
 
