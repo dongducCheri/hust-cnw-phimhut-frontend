@@ -223,3 +223,23 @@
 .user-dropdown-item.logout {
   color: #f87171;
 }
+
+.navbar-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(229, 9, 20, 0.16);
+  border: 1px solid rgba(229, 9, 20, 0.45);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.navbar-admin-btn:hover,
+.navbar-admin-btn.active {
+  background: var(--accent-red);
+  border-color: var(--accent-red);
+}

@@ -6,6 +6,7 @@ import { MovieDetailPage } from './pages/MovieDetailPage'
 import { WatchPage } from './pages/WatchPage'
 import { AuthPage } from './pages/AuthPage'
 import { AccountPage } from './pages/AccountPage'
+import { AdminAddMoviePage } from './pages/AdminAddMoviePage'
 import { authApi } from './api/authApi'
 import type { UserProfile } from './types/auth'
 import './styles/theme.css'
@@ -72,6 +73,8 @@ export function App() {
         currentUser={currentUser}
         onOpenAuth={(mode) => navigate(mode === 'signup' ? '/signup' : '/login')}
         onOpenAccount={() => navigate('/settings')}
+        onOpenAdminAddMovie={() => navigate('/admin/movies/new')}
+        isAdminAddMovieActive={location.pathname === '/admin/movies/new'}
         onLogout={handleLogout}
       />
 
@@ -112,6 +115,16 @@ export function App() {
               <AccountPage user={currentUser} onUserRefresh={setCurrentUser} />
             ) : (
               <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/admin/movies/new"
+          element={
+            !authChecked ? null : currentUser?.role === 'admin' ? (
+              <AdminAddMoviePage />
+            ) : (
+              <Navigate to="/" replace />
             )
           }
         />

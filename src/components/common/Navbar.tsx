@@ -9,6 +9,8 @@ interface NavbarProps {
   currentUser?: UserProfile | null
   onOpenAuth?: (mode: 'login' | 'signup') => void
   onOpenAccount?: () => void
+  onOpenAdminAddMovie?: () => void
+  isAdminAddMovieActive?: boolean
   onLogout?: () => void
 }
 
@@ -27,6 +29,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   onOpenAuth,
   onOpenAccount,
+  onOpenAdminAddMovie,
+  isAdminAddMovieActive = false,
   onLogout,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -74,6 +78,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: Actions */}
         <div className="navbar-actions">
+          {currentUser?.role === 'admin' && (
+            <button
+              type="button"
+              className={`navbar-admin-btn ${isAdminAddMovieActive ? 'active' : ''}`}
+              onClick={onOpenAdminAddMovie}
+              title="Thêm phim mới từ TMDb"
+            >
+              <span>+ Thêm phim</span>
+            </button>
+          )}
+
           {/* Search Icon */}
           <button className="icon-btn search-btn" title="Tìm kiếm">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
