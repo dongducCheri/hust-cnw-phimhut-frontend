@@ -76,3 +76,71 @@ select, input {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+
+/* ===== Hiệu ứng mượt dùng chung (nhẹ, không đổi layout/màu sắc) ===== */
+html {
+  scrollbar-color: var(--bg-elevated) var(--bg-primary); /* Firefox */
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgba(229, 9, 20, 0.45);
+  color: #fff;
+}
+
+/* Đổi màu/viền mượt cho phần tử tương tác; class riêng của component vẫn được ưu tiên */
+a,
+button,
+input,
+select,
+textarea {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Viền focus rõ ràng khi dùng bàn phím, không hiện khi click chuột */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-red);
+  outline-offset: 2px;
+}
+
+/* Fade-in nhẹ mỗi khi chuyển trang */
+.page-transition {
+  animation: page-fade-in 0.28s ease-out both;
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

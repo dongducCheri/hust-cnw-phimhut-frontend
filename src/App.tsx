@@ -37,9 +37,9 @@ export function App() {
       .finally(() => setAuthChecked(true))
   }, [])
 
-  // Tự động cuộn lên đầu trang khi đổi URL
+  // Tự động cuộn lên đầu trang khi đổi URL (cuộn ngay, trang mới đã có hiệu ứng fade-in)
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname])
 
   const handleGoHome = () => {
@@ -84,7 +84,8 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      {/* 2. Page Content: Định tuyến bằng URL thật */}
+      {/* 2. Page Content: Định tuyến bằng URL thật (key theo pathname để chạy fade-in mỗi lần đổi trang) */}
+      <div key={location.pathname} className="page-transition">
       <Routes>
         <Route
           path="/"
@@ -151,6 +152,7 @@ export function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </div>
     </div>
   )
 }
