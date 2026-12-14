@@ -1,11 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
+import { subtitleApi } from '../../api/subtitleApi'
+import { activeCueText, parseVtt } from '../../utils/vtt'
+import { languageName, type SubtitleCue, type SubtitleTrack } from '../../types/subtitle'
 import './HlsVideoPlayer.css'
 
 interface HlsVideoPlayerProps {
   videoUrl?: string | null
   poster?: string
   episodeTitle?: string
+  subtitles?: SubtitleTrack[]
+  activeSubtitleId?: number | null
+  onSelectSubtitle?: (subtitleId: number | null) => void
 }
 
 interface QualityLevel {
@@ -30,6 +36,9 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({
   videoUrl,
   poster,
   episodeTitle,
+  subtitles = [],
+  activeSubtitleId = null,
+  onSelectSubtitle,
 }) => {
   const frameRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -46,7 +55,29 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({
   const [isMuted, setIsMuted] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [openMenu, setOpenMenu] = useState<'speed' | 'quality' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'speed' | 'quality' | 'subtitle' | null>(null)
+  // Câu thoại gắn với id phụ đề đã tải, để đổi phụ đề không hiện nhầm câu của bản cũ
+  const [loadedCues, setLoadedCues] = useState<{ subtitleId: number; cues: SubtitleCue[] } | null>(null)
+  const cues = loadedCues && loadedCues.subtitleId === activeSubtitleId ? loadedCues.cues : []
+
+  // Tải & parse file VTT khi người xem chọn phụ đề khác
+  useEffect(() => {
+    if (activeSubtitleId == null) return
+    let cancelled = false
+    subtitleApi
+      .getContent(activeSubtitleId)
+      .then((vtt) => {
+        if (!cancelled) setLoadedCues({ subtitleId: activeSubtitleId, cues: parseVtt(vtt) })
+      })
+      .catch(() => {
+        if (!cancelled) setErrorMsg('Không tải được phụ đề.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeSubtitleId])
+
+  const subtitleText = activeCueText(cues, currentTime)
 
   useEffect(() => {
     const video = videoRef.current
@@ -201,6 +232,11 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({
     setOpenMenu(null)
   }
 
+  const handleSelectSubtitle = (subtitleId: number | null) => {
+    onSelectSubtitle?.(subtitleId)
+    setOpenMenu(null)
+  }
+
   const toggleFullscreen = () => {
     const frame = frameRef.current
     if (!frame) return
@@ -253,6 +289,13 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({
             setVolume(video.volume)
           }}
         />
+
+        {/* Phụ đề: tự vẽ thay cho <track> để hiển thị đúng cả khi toàn màn hình & tránh thanh điều khiển */}
+        {subtitleText && (
+          <div className="hls-subtitle-overlay" aria-live="polite">
+            <span className="hls-subtitle-text">{subtitleText}</span>
+          </div>
+        )}
 
         {/* Thanh điều khiển trượt từ dưới lên khi hover */}
         <div className="hls-controls-overlay">
@@ -338,6 +381,47 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({
 
             {/* Cụm nút bên phải: Tốc độ, Fullscreen, Độ phân giải */}
             <div className="hls-controls-right">
+              {/* Chọn phụ đề */}
+              <div className="hls-menu-anchor">
+                <button
+                  type="button"
+                  className={`hls-ctrl-btn hls-cc-btn ${activeSubtitleId != null ? 'active' : ''}`}
+                  onClick={() => setOpenMenu(openMenu === 'subtitle' ? null : 'subtitle')}
+                  title="Phụ đề"
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3" />
+                  </svg>
+                </button>
+
+                {openMenu === 'subtitle' && (
+                  <div className="hls-popup-menu hls-subtitle-menu">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSubtitle(null)}
+                      className={`hls-popup-item ${activeSubtitleId == null ? 'active' : ''}`}
+                    >
+                      Tắt
+                    </button>
+                    {subtitles.map((track) => (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => handleSelectSubtitle(track.id)}
+                        className={`hls-popup-item ${activeSubtitleId === track.id ? 'active' : ''}`}
+                        title={`${languageName(track.language)} • tải lên bởi ${track.user_name}`}
+                      >
+                        {track.label}
+                      </button>
+                    ))}
+                    {subtitles.length === 0 && (
+                      <span className="hls-popup-empty">Chưa có phụ đề</span>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Chọn tốc độ */}
               <div className="hls-menu-anchor">
                 <button
