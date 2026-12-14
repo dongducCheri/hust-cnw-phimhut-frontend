@@ -5,8 +5,14 @@ import type { Episode, MovieDetail } from '../types/movie'
 import { HlsVideoPlayer } from '../components/watch/HlsVideoPlayer'
 import { CommentSection } from '../components/watch/CommentSection'
 import { VipModeModal } from '../components/watch/VipModeModal'
+import { SubtitleSection } from '../components/watch/SubtitleSection'
+import { subtitleApi } from '../api/subtitleApi'
 import type { UserProfile } from '../types/auth'
+import type { SubtitleTrack } from '../types/subtitle'
 import './WatchPage.css'
+
+// Nhớ ngôn ngữ phụ đề người xem chọn để tự bật ở tập/phim sau
+const SUBTITLE_LANG_KEY = 'subtitleLang'
 
 interface WatchPageProps {
   currentUser?: UserProfile | null
@@ -22,6 +28,55 @@ export const WatchPage: React.FC<WatchPageProps> = ({ currentUser, onUpdateBalan
   const [error, setError] = useState<string | null>(null)
   const [isVipModalOpen, setIsVipModalOpen] = useState<boolean>(false)
   const [isVipActive, setIsVipActive] = useState<boolean>(false)
+  // Phụ đề gắn với id tập đã tải: đổi tập thì giá trị suy ra tự rỗng cho tới khi tải xong
+  const [subtitleState, setSubtitleState] = useState<{
+    episodeId: number
+    tracks: SubtitleTrack[]
+    activeId: number | null
+  } | null>(null)
+
+  const currentEpisodeId = currentEpisode?.id
+  const subtitlesLoaded = subtitleState !== null && subtitleState.episodeId === currentEpisodeId
+  const subtitles = subtitlesLoaded ? subtitleState.tracks : []
+  const activeSubtitleId = subtitlesLoaded ? subtitleState.activeId : null
+
+  useEffect(() => {
+    if (currentEpisodeId == null) return
+    let cancelled = false
+    subtitleApi
+      .list(currentEpisodeId)
+      .then((tracks) => {
+        if (cancelled) return
+        const preferred = localStorage.getItem(SUBTITLE_LANG_KEY)
+        const auto = preferred ? tracks.find((t) => t.language === preferred) : undefined
+        setSubtitleState({ episodeId: currentEpisodeId, tracks, activeId: auto ? auto.id : null })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [currentEpisodeId])
+
+  const updateSubtitles = (
+    update: (state: { tracks: SubtitleTrack[]; activeId: number | null }) => {
+      tracks: SubtitleTrack[]
+      activeId: number | null
+    }
+  ) => {
+    if (currentEpisodeId == null) return
+    setSubtitleState((prev) => {
+      const base =
+        prev && prev.episodeId === currentEpisodeId ? prev : { tracks: [], activeId: null }
+      return { episodeId: currentEpisodeId, ...update(base) }
+    })
+  }
+
+  const handleSelectSubtitle = (subtitleId: number | null) => {
+    updateSubtitles((s) => ({ ...s, activeId: subtitleId }))
+    const track = subtitles.find((t) => t.id === subtitleId)
+    if (track) localStorage.setItem(SUBTITLE_LANG_KEY, track.language)
+    else localStorage.removeItem(SUBTITLE_LANG_KEY)
+  }
 
   useEffect(() => {
     const movieId = Number(id)
@@ -96,6 +151,9 @@ export const WatchPage: React.FC<WatchPageProps> = ({ currentUser, onUpdateBalan
           videoUrl={currentEpisode?.video_url}
           poster={movie.banner_url || movie.poster_url}
           episodeTitle={currentEpisode?.title}
+          subtitles={subtitles}
+          activeSubtitleId={activeSubtitleId}
+          onSelectSubtitle={handleSelectSubtitle}
         />
       </div>
 
@@ -143,6 +201,26 @@ export const WatchPage: React.FC<WatchPageProps> = ({ currentUser, onUpdateBalan
               })}
             </div>
           </section>
+        )}
+        {currentEpisode && (
+          <SubtitleSection
+            episodeId={currentEpisode.id}
+            hasVideo={Boolean(currentEpisode.video_url)}
+            subtitles={subtitles}
+            activeSubtitleId={activeSubtitleId}
+            currentUser={currentUser}
+            onSelect={handleSelectSubtitle}
+            onUploaded={(track) => {
+              updateSubtitles((s) => ({ tracks: [...s.tracks, track], activeId: track.id }))
+              localStorage.setItem(SUBTITLE_LANG_KEY, track.language)
+            }}
+            onDeleted={(subtitleId) => {
+              updateSubtitles((s) => ({
+                tracks: s.tracks.filter((t) => t.id !== subtitleId),
+                activeId: s.activeId === subtitleId ? null : s.activeId,
+              }))
+            }}
+          />
         )}
         <CommentSection movieId={movie.id} currentUser={currentUser} />
       </div>
