@@ -19,7 +19,7 @@ interface QualityLevel {
   label: string
 }
 
-const API_BASE_URL = 'http://localhost:3000/api/v1'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1'
 const SPEED_OPTIONS = [2, 1.75, 1.5, 1.3, 1.15, 1, 0.85, 0.5]
 
 function formatTime(seconds: number): string {
