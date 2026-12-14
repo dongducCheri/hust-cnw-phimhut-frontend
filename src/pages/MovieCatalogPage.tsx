@@ -6,10 +6,14 @@ import { MovieCard } from '../components/movie/MovieCard'
 import './MovieCatalogPage.css'
 
 interface MovieCatalogPageProps {
+  searchQuery?: string
   onSelectMovie: (movieId: number) => void
 }
 
-export const MovieCatalogPage: React.FC<MovieCatalogPageProps> = ({ onSelectMovie }) => {
+export const MovieCatalogPage: React.FC<MovieCatalogPageProps> = ({
+  searchQuery = '',
+  onSelectMovie,
+}) => {
   const [movies, setMovies] = useState<MovieSummary[]>([])
   const [genres, setGenres] = useState<Genre[]>([])
   const [totalPages, setTotalPages] = useState<number>(1)
@@ -24,6 +28,19 @@ export const MovieCatalogPage: React.FC<MovieCatalogPageProps> = ({ onSelectMovi
   useEffect(() => {
     movieApi.getGenres().then(setGenres)
   }, [])
+
+  // Đồng bộ từ khóa tìm kiếm trên Navbar vào bộ lọc danh sách phim
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const normalized = searchQuery.trim() || undefined
+      setFilters((prev) => {
+        if (prev.q === normalized) return prev
+        return { ...prev, q: normalized, page: 1 }
+      })
+    }, 250)
+
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   // Tải danh sách phim từ Backend khi filters thay đổi
   useEffect(() => {

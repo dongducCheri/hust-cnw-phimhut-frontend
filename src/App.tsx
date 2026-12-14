@@ -16,9 +16,9 @@ export function App() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [activeCategory, setActiveCategory] = useState<string>('single')
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null)
   const [authChecked, setAuthChecked] = useState<boolean>(false)
+  const [searchQuery, setSearchQuery] = useState<string>('')
 
   useEffect(() => {
     const token = localStorage.getItem('token')
@@ -43,6 +43,7 @@ export function App() {
   }, [location.pathname])
 
   const handleGoHome = () => {
+    setSearchQuery('')
     navigate('/')
   }
 
@@ -66,12 +67,14 @@ export function App() {
       {/* 1. Header Navigation Bar */}
       <Navbar
         onGoHome={handleGoHome}
-        activeCategory={activeCategory}
-        onSelectCategory={(cat) => {
-          setActiveCategory(cat)
-          navigate('/')
-        }}
         currentUser={currentUser}
+        searchQuery={searchQuery}
+        onSearchChange={(value) => {
+          setSearchQuery(value)
+          if (location.pathname !== '/') {
+            navigate('/')
+          }
+        }}
         onOpenAuth={(mode) => navigate(mode === 'signup' ? '/signup' : '/login')}
         onOpenAccount={() => navigate('/settings')}
         onOpenAdminAddMovie={() => navigate('/admin/movies/new')}
@@ -85,7 +88,12 @@ export function App() {
       <Routes>
         <Route
           path="/"
-          element={<MovieCatalogPage onSelectMovie={(id) => navigate(`/movies/${id}`)} />}
+          element={
+            <MovieCatalogPage
+              searchQuery={searchQuery}
+              onSelectMovie={(id) => navigate(`/movies/${id}`)}
+            />
+          }
         />
         <Route path="/movies/:id" element={<MovieDetailPage />} />
         <Route
