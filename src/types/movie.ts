@@ -30,6 +30,7 @@ export interface Episode {
 export interface CommentItem {
   id: number
   movie_id: number
+  user_id: number | null
   content: string
   created_at: string
   user_name: string
@@ -77,4 +78,19 @@ export interface PaginatedResponse<T> {
   page: number
   limit: number
   data: T[]
+}
+
+export interface MoviePurchase {
+  id: number
+  user_id: number
+  movie_id: number
+  price: number
+  purchased_at: string
+  expires_at: string
+}
+
+export interface PurchaseVipResponse {
+  message: string
+  balance: number
+  purchase: MoviePurchase
 }

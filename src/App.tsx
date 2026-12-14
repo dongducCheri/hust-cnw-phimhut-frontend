@@ -1,33 +1,63 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Navbar } from './components/common/Navbar'
 import { MovieCatalogPage } from './pages/MovieCatalogPage'
 import { MovieDetailPage } from './pages/MovieDetailPage'
 import { WatchPage } from './pages/WatchPage'
+import { AuthPage } from './pages/AuthPage'
+import { AccountPage } from './pages/AccountPage'
+import { AdminAddMoviePage } from './pages/AdminAddMoviePage'
+import { authApi } from './api/authApi'
+import type { UserProfile } from './types/auth'
 import './styles/theme.css'
 
 export function App() {
-  const [currentPage, setCurrentPage] = useState<'catalog' | 'detail' | 'watch'>('catalog')
-  const [selectedMovieId, setSelectedMovieId] = useState<number>(1)
+  const navigate = useNavigate()
+  const location = useLocation()
+
   const [activeCategory, setActiveCategory] = useState<string>('single')
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null)
+  const [authChecked, setAuthChecked] = useState<boolean>(false)
 
-  // Khi bấm vào 1 phim bất kỳ -> chuyển sang màn hình Chi tiết phim
-  const handleSelectMovie = (id: number) => {
-    setSelectedMovieId(id)
-    setCurrentPage('detail')
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+    if (!token) {
+      setAuthChecked(true)
+      return
+    }
+
+    authApi
+      .me(token)
+      .then((user) => setCurrentUser(user))
+      .catch(() => {
+        localStorage.removeItem('token')
+        setCurrentUser(null)
+      })
+      .finally(() => setAuthChecked(true))
+  }, [])
+
+  // Tự động cuộn lên đầu trang khi đổi URL
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  }, [location.pathname])
 
-  // Khi bấm nút XEM PHIM -> chuyển sang màn hình Chiếu phim
-  const handleWatchMovie = (id: number) => {
-    setSelectedMovieId(id)
-    setCurrentPage('watch')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  // Khi bấm nút quay lại hoặc bấm Logo -> quay lại trang danh sách
   const handleGoHome = () => {
-    setCurrentPage('catalog')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    navigate('/')
+  }
+
+  const handleAuthSuccess = (user: UserProfile) => {
+    setCurrentUser(user)
+    navigate('/')
+  }
+
+  const handleLogout = async () => {
+    const token = localStorage.getItem('token')
+    if (token) {
+      await authApi.logout(token).catch(() => {})
+      localStorage.removeItem('token')
+    }
+    setCurrentUser(null)
+    navigate('/')
   }
 
   return (
@@ -38,27 +68,68 @@ export function App() {
         activeCategory={activeCategory}
         onSelectCategory={(cat) => {
           setActiveCategory(cat)
-          setCurrentPage('catalog')
+          navigate('/')
         }}
+        currentUser={currentUser}
+        onOpenAuth={(mode) => navigate(mode === 'signup' ? '/signup' : '/login')}
+        onOpenAccount={() => navigate('/settings')}
+        onOpenAdminAddMovie={() => navigate('/admin/movies/new')}
+        isAdminAddMovieActive={location.pathname === '/admin/movies/new'}
+        onLogout={handleLogout}
       />
 
-      {/* 2. Page Content: Danh sách phim / Chi tiết phim / Chiếu phim */}
-      {currentPage === 'catalog' && (
-        <MovieCatalogPage onSelectMovie={handleSelectMovie} />
-      )}
-      {currentPage === 'detail' && (
-        <MovieDetailPage
-          movieId={selectedMovieId}
-          onBack={handleGoHome}
-          onWatchMovie={handleWatchMovie}
+      {/* 2. Page Content: Định tuyến bằng URL thật */}
+      <Routes>
+        <Route
+          path="/"
+          element={<MovieCatalogPage onSelectMovie={(id) => navigate(`/movies/${id}`)} />}
         />
-      )}
-      {currentPage === 'watch' && (
-        <WatchPage
-          movieId={selectedMovieId}
-          onBackToDetail={() => setCurrentPage('detail')}
+        <Route path="/movies/:id" element={<MovieDetailPage />} />
+        <Route
+          path="/watch/:id"
+          element={
+            <WatchPage
+              currentUser={currentUser}
+              onUpdateBalance={(balance) => {
+                setCurrentUser((prev) => (prev ? { ...prev, balance } : prev))
+                const token = localStorage.getItem('token')
+                if (token) {
+                  authApi.me(token).then((user) => setCurrentUser(user)).catch(() => {})
+                }
+              }}
+            />
+          }
         />
-      )}
+        <Route
+          path="/login"
+          element={<AuthPage initialMode="login" onSuccess={handleAuthSuccess} />}
+        />
+        <Route
+          path="/signup"
+          element={<AuthPage initialMode="signup" onSuccess={handleAuthSuccess} />}
+        />
+        <Route
+          path="/settings"
+          element={
+            !authChecked ? null : currentUser ? (
+              <AccountPage user={currentUser} onUserRefresh={setCurrentUser} />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/admin/movies/new"
+          element={
+            !authChecked ? null : currentUser?.role === 'admin' ? (
+              <AdminAddMoviePage />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </div>
   )
 }

@@ -1,34 +1,57 @@
 import React, { useEffect, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { movieApi } from '../api/movieApi'
 import type { Episode, MovieDetail } from '../types/movie'
 import { HlsVideoPlayer } from '../components/watch/HlsVideoPlayer'
 import { CommentSection } from '../components/watch/CommentSection'
+import { VipModeModal } from '../components/watch/VipModeModal'
+import type { UserProfile } from '../types/auth'
 import './WatchPage.css'
 
 interface WatchPageProps {
-  movieId: number
-  onBackToDetail: () => void
+  currentUser?: UserProfile | null
+  onUpdateBalance?: (balance: number) => void
 }
 
-export const WatchPage: React.FC<WatchPageProps> = ({ movieId, onBackToDetail }) => {
+export const WatchPage: React.FC<WatchPageProps> = ({ currentUser, onUpdateBalance }) => {
+  const { id } = useParams<{ id: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [movie, setMovie] = useState<MovieDetail | null>(null)
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [isVipModalOpen, setIsVipModalOpen] = useState<boolean>(false)
+  const [isVipActive, setIsVipActive] = useState<boolean>(false)
 
   useEffect(() => {
+    const movieId = Number(id)
+    const purchased = Boolean(
+      currentUser?.active_vip_movies?.some((item) => item.movie_id === movieId)
+    )
+    setIsVipActive(purchased)
+  }, [id, currentUser])
+
+  useEffect(() => {
+    if (!id) return
     let isMounted = true
     setLoading(true)
     setError(null)
+    setIsVipActive(false)
+    setIsVipModalOpen(false)
 
     movieApi
-      .getMovieById(movieId)
+      .getMovieById(id)
       .then((data) => {
         if (!isMounted) return
         setMovie(data)
 
         const episodes = data.episodes || []
-        const defaultEpisode = episodes.find((ep) => Boolean(ep.video_url)) || episodes[0] || null
+        const epParam = Number(searchParams.get('ep'))
+        const defaultEpisode =
+          episodes.find((ep) => ep.id === epParam) ||
+          episodes.find((ep) => Boolean(ep.video_url)) ||
+          episodes[0] ||
+          null
         setCurrentEpisode(defaultEpisode)
         setLoading(false)
       })
@@ -41,7 +64,12 @@ export const WatchPage: React.FC<WatchPageProps> = ({ movieId, onBackToDetail })
     return () => {
       isMounted = false
     }
-  }, [movieId])
+  }, [id])
+
+  const handleSelectEpisode = (ep: Episode) => {
+    setCurrentEpisode(ep)
+    setSearchParams({ ep: String(ep.id) })
+  }
 
   if (loading) {
     return (
@@ -56,28 +84,31 @@ export const WatchPage: React.FC<WatchPageProps> = ({ movieId, onBackToDetail })
     return (
       <div className="watch-empty">
         <p>{error || 'Không tìm thấy phim.'}</p>
-        <button type="button" className="watch-back-btn" onClick={onBackToDetail}>
-          ← Quay lại chi tiết phim
-        </button>
       </div>
     )
   }
 
   return (
     <div className="watch-page">
-      <div className="watch-container">
-        <button type="button" className="watch-back-btn" onClick={onBackToDetail}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-          Quay lại chi tiết phim
-        </button>
-
+      {/* Khu vực chiếu phim rộng toàn màn hình */}
+      <div className="watch-player-stage">
         <HlsVideoPlayer
           videoUrl={currentEpisode?.video_url}
           poster={movie.banner_url || movie.poster_url}
           episodeTitle={currentEpisode?.title}
         />
+      </div>
+
+      <div className="watch-container">
+        <div className="watch-vip-bar">
+          <button
+            type="button"
+            className={`watch-vip-btn ${isVipActive ? 'active' : ''}`}
+            onClick={() => setIsVipModalOpen(true)}
+          >
+            {isVipActive ? 'VIP Mode đang hoạt động' : 'Kích hoạt VIP mode'}
+          </button>
+        </div>
 
         <div className="watch-info-card">
           <h1 className="watch-movie-title">{movie.title}</h1>
@@ -101,7 +132,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({ movieId, onBackToDetail })
                   <button
                     key={ep.id}
                     type="button"
-                    onClick={() => setCurrentEpisode(ep)}
+                    onClick={() => handleSelectEpisode(ep)}
                     className={`watch-episode-btn ${isSelected ? 'active' : ''}`}
                   >
                     <span className="watch-ep-number">Tập {ep.episode_number}</span>
@@ -113,8 +144,20 @@ export const WatchPage: React.FC<WatchPageProps> = ({ movieId, onBackToDetail })
             </div>
           </section>
         )}
-        <CommentSection movieId={movie.id} />
+        <CommentSection movieId={movie.id} currentUser={currentUser} />
       </div>
+
+      <VipModeModal
+        isOpen={isVipModalOpen}
+        movieId={movie.id}
+        currentUser={currentUser}
+        isVipActive={isVipActive}
+        onClose={() => setIsVipModalOpen(false)}
+        onActivated={(newBalance) => {
+          setIsVipActive(true)
+          onUpdateBalance?.(newBalance)
+        }}
+      />
     </div>
   )
 }
