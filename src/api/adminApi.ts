@@ -6,8 +6,8 @@ import type {
   TmdbMoviePreview,
   UploadPartResponse,
 } from '../types/admin'
+import { API_BASE_URL } from './config'
 
-const API_BASE_URL = 'http://localhost:3000/api/v1'
 
 function authHeaders(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` }

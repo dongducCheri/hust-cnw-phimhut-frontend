@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import './HlsVideoPlayer.css'
+import { API_BASE_URL } from '../../api/config'
 
 interface HlsVideoPlayerProps {
   videoUrl?: string | null
@@ -13,7 +14,6 @@ interface QualityLevel {
   label: string
 }
 
-const API_BASE_URL = 'http://localhost:3000/api/v1'
 const SPEED_OPTIONS = [2, 1.75, 1.5, 1.3, 1.15, 1, 0.85, 0.5]
 
 function formatTime(seconds: number): string {

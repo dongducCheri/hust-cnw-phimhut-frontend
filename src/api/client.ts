@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:3000/api/v1'
+import { API_BASE_URL } from './config'
 
 export async function apiClient<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`
