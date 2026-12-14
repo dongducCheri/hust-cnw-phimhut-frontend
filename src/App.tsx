@@ -7,6 +7,7 @@ import { WatchPage } from './pages/WatchPage'
 import { AuthPage } from './pages/AuthPage'
 import { AccountPage } from './pages/AccountPage'
 import { AdminAddMoviePage } from './pages/AdminAddMoviePage'
+import { AdminUsersPage } from './pages/AdminUsersPage'
 import { authApi } from './api/authApi'
 import type { UserProfile } from './types/auth'
 import './styles/theme.css'
@@ -75,6 +76,8 @@ export function App() {
         onOpenAccount={() => navigate('/settings')}
         onOpenAdminAddMovie={() => navigate('/admin/movies/new')}
         isAdminAddMovieActive={location.pathname === '/admin/movies/new'}
+        onOpenAdminUsers={() => navigate('/admin/users')}
+        isAdminUsersActive={location.pathname === '/admin/users'}
         onLogout={handleLogout}
       />
 
@@ -123,6 +126,16 @@ export function App() {
           element={
             !authChecked ? null : currentUser?.role === 'admin' ? (
               <AdminAddMoviePage />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            !authChecked ? null : currentUser?.role === 'admin' ? (
+              <AdminUsersPage currentUserId={currentUser.id} />
             ) : (
               <Navigate to="/" replace />
             )

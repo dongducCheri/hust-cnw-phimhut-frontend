@@ -28,4 +28,12 @@ export const authApi = {
       headers: { Authorization: `Bearer ${token}` },
     })
   },
+
+  async deposit(amount: number, token: string): Promise<{ message: string; balance: number }> {
+    return await apiClient<{ message: string; balance: number }>('/wallet/deposit', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount }),
+    })
+  },
 }

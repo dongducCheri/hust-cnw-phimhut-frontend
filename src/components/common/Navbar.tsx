@@ -11,6 +11,8 @@ interface NavbarProps {
   onOpenAccount?: () => void
   onOpenAdminAddMovie?: () => void
   isAdminAddMovieActive?: boolean
+  onOpenAdminUsers?: () => void
+  isAdminUsersActive?: boolean
   onLogout?: () => void
 }
 
@@ -31,6 +33,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAccount,
   onOpenAdminAddMovie,
   isAdminAddMovieActive = false,
+  onOpenAdminUsers,
+  isAdminUsersActive = false,
   onLogout,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -79,14 +83,24 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Right: Actions */}
         <div className="navbar-actions">
           {currentUser?.role === 'admin' && (
-            <button
-              type="button"
-              className={`navbar-admin-btn ${isAdminAddMovieActive ? 'active' : ''}`}
-              onClick={onOpenAdminAddMovie}
-              title="Thêm phim mới từ TMDb"
-            >
-              <span>+ Thêm phim</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className={`navbar-admin-btn ${isAdminAddMovieActive ? 'active' : ''}`}
+                onClick={onOpenAdminAddMovie}
+                title="Thêm phim mới từ TMDb"
+              >
+                <span>+ Thêm phim</span>
+              </button>
+              <button
+                type="button"
+                className={`navbar-admin-btn ${isAdminUsersActive ? 'active' : ''}`}
+                onClick={onOpenAdminUsers}
+                title="Quản lý tài khoản người dùng"
+              >
+                <span>Quản lý User</span>
+              </button>
+            </>
           )}
 
           {/* Search Icon */}

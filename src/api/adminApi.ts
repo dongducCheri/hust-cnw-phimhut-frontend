@@ -1,6 +1,10 @@
 import { apiClient } from './client'
 import type {
   AdminMovie,
+  AdminUser,
+  AdminUserDetailResponse,
+  AdminUserPayload,
+  AdminUsersResponse,
   CompleteUploadResponse,
   InitUploadResponse,
   TmdbMoviePreview,
@@ -107,6 +111,66 @@ export const adminApi = {
   async abortEpisodeUpload(episodeId: number, uploadId: string, token: string): Promise<void> {
     const query = new URLSearchParams({ upload_id: uploadId })
     await apiClient(`/admin/episodes/${episodeId}/upload?${query}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    })
+  },
+
+  async listUsers(
+    filters: { q?: string; role?: string; status?: string },
+    token: string,
+  ): Promise<AdminUsersResponse> {
+    const query = new URLSearchParams()
+    if (filters.q?.trim()) query.set('q', filters.q.trim())
+    if (filters.role && filters.role !== 'all') query.set('role', filters.role)
+    if (filters.status && filters.status !== 'all') query.set('status', filters.status)
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+    return apiClient<AdminUsersResponse>(`/admin/users${suffix}`, {
+      headers: authHeaders(token),
+    })
+  },
+
+  async getUserDetail(userId: number, token: string): Promise<AdminUserDetailResponse> {
+    return apiClient<AdminUserDetailResponse>(`/admin/users/${userId}`, {
+      headers: authHeaders(token),
+    })
+  },
+
+  async createUser(
+    payload: AdminUserPayload,
+    token: string,
+  ): Promise<{ message: string; user: AdminUser }> {
+    return apiClient<{ message: string; user: AdminUser }>('/admin/users', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    })
+  },
+
+  async updateUser(
+    userId: number,
+    payload: Partial<AdminUserPayload>,
+    token: string,
+  ): Promise<{ message: string; user: AdminUser }> {
+    return apiClient<{ message: string; user: AdminUser }>(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    })
+  },
+
+  async toggleBanUser(
+    userId: number,
+    token: string,
+  ): Promise<{ message: string; user: AdminUser }> {
+    return apiClient<{ message: string; user: AdminUser }>(`/admin/users/${userId}/toggle_ban`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+    })
+  },
+
+  async deleteUser(userId: number, token: string): Promise<{ message: string }> {
+    return apiClient<{ message: string }>(`/admin/users/${userId}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     })
