@@ -60,8 +60,6 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ movieId, current
     }
   }
 
-  const hasToken = Boolean(localStorage.getItem('token'))
-
   return (
     <section className="comment-section">
       <h2 className="comment-heading">
