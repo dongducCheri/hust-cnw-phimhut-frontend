@@ -16,10 +16,24 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[idx]}`
 }
 
+function formatDuration(seconds: number): string {
+  const total = Math.max(1, Math.ceil(seconds))
+  if (total < 60) return `${total} giây`
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  return rest ? `${minutes} phút ${rest} giây` : `${minutes} phút`
+}
+
+// Tốc độ được tính trên các mẫu trong 5 giây gần nhất để số hiển thị không nhảy liên tục.
+const SPEED_WINDOW_MS = 5000
+
 export const AdminAddMoviePage: React.FC = () => {
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const sentBytesRef = useRef(0)
+  const speedSamplesRef = useRef<{ time: number; bytes: number }[]>([])
+  const waitingServerRef = useRef(false)
 
   const [tmdbInput, setTmdbInput] = useState('')
   const [searching, setSearching] = useState(false)
@@ -36,6 +50,10 @@ export const AdminAddMoviePage: React.FC = () => {
 
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
+  const [uploadedBytes, setUploadedBytes] = useState(0)
+  const [totalBytes, setTotalBytes] = useState(0)
+  const [uploadSpeed, setUploadSpeed] = useState<number | null>(null)
+  const [waitingServer, setWaitingServer] = useState(false)
   const [uploadStatus, setUploadStatus] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploadSuccess, setUploadSuccess] = useState<{
@@ -133,11 +151,39 @@ export const AdminAddMoviePage: React.FC = () => {
     const controller = new AbortController()
     abortRef.current = controller
 
+    const fileSize = selectedFile.size
+    const reportSentBytes = (bytes: number) => {
+      sentBytesRef.current = bytes
+      setUploadedBytes(bytes)
+      setUploadProgress(fileSize ? (bytes / fileSize) * 100 : 0)
+    }
+    const setServerWaiting = (value: boolean) => {
+      waitingServerRef.current = value
+      setWaitingServer(value)
+    }
+
     setUploading(true)
     setUploadError(null)
     setUploadSuccess(null)
-    setUploadProgress(0)
+    setTotalBytes(fileSize)
+    setUploadSpeed(null)
+    setServerWaiting(false)
+    reportSentBytes(0)
     setUploadStatus('Đang khởi tạo phiên upload lên R2...')
+
+    // Mỗi giây lấy một mẫu số byte đã gửi để tính tốc độ. Nếu mạng đứng (không có
+    // sự kiện progress), tốc độ sẽ giảm dần về 0 thay vì giữ nguyên số cũ.
+    speedSamplesRef.current = [{ time: performance.now(), bytes: 0 }]
+    const speedTimer = window.setInterval(() => {
+      if (waitingServerRef.current) return
+      const now = performance.now()
+      const samples = speedSamplesRef.current
+      samples.push({ time: now, bytes: sentBytesRef.current })
+      while (samples.length > 2 && now - samples[0].time > SPEED_WINDOW_MS) samples.shift()
+      const oldest = samples[0]
+      const seconds = (now - oldest.time) / 1000
+      if (seconds >= 1) setUploadSpeed((sentBytesRef.current - oldest.bytes) / seconds)
+    }, 1000)
 
     let activeUploadId: string | null = null
 
@@ -160,6 +206,9 @@ export const AdminAddMoviePage: React.FC = () => {
         const end = Math.min(start + init.part_size, selectedFile.size)
         const chunk = selectedFile.slice(start, end)
 
+        // Bỏ các mẫu tốc độ cũ để thời gian chờ server ở phần trước không kéo tốc độ xuống.
+        speedSamplesRef.current = [{ time: performance.now(), bytes: start }]
+        setServerWaiting(false)
         setUploadStatus(`Đang tải lên phần ${partNumber}/${init.total_parts}...`)
         const uploaded = await adminApi.uploadEpisodePart(
           selectedEpisodeId,
@@ -168,11 +217,20 @@ export const AdminAddMoviePage: React.FC = () => {
           chunk,
           token,
           controller.signal,
+          (sent) => {
+            reportSentBytes(start + Math.min(sent, chunk.size))
+            // Trình duyệt đã gửi hết phần này, giờ chờ server chuyển tiếp sang R2.
+            if (sent >= chunk.size && !waitingServerRef.current) {
+              setServerWaiting(true)
+              setUploadStatus(`Đã gửi xong phần ${partNumber}/${init.total_parts}, server đang ghi vào R2...`)
+            }
+          },
         )
         parts.push(uploaded)
-        setUploadProgress(Math.round((partNumber / init.total_parts) * 100))
+        reportSentBytes(end)
       }
 
+      setServerWaiting(true)
       setUploadStatus('Đang hoàn tất ghép file trên R2...')
       const done = await adminApi.completeEpisodeUpload(
         selectedEpisodeId,
@@ -200,9 +258,20 @@ export const AdminAddMoviePage: React.FC = () => {
       }
       setUploadStatus(null)
     } finally {
+      window.clearInterval(speedTimer)
+      setServerWaiting(false)
       setUploading(false)
       abortRef.current = null
     }
+  }
+
+  const remainingBytes = Math.max(totalBytes - uploadedBytes, 0)
+  let speedText = 'Đang đo tốc độ...'
+  if (uploadSpeed !== null) {
+    speedText =
+      uploadSpeed < 1
+        ? 'Tốc độ 0 B/s — chưa gửi thêm được dữ liệu, hãy kiểm tra kết nối mạng'
+        : `${formatBytes(Math.round(uploadSpeed))}/s · còn khoảng ${formatDuration(remainingBytes / uploadSpeed)}`
   }
 
   const handleCancelUpload = () => {
@@ -412,11 +481,19 @@ export const AdminAddMoviePage: React.FC = () => {
                   <div className="upload-progress-wrap">
                     <div className="upload-progress-header">
                       <span>{uploadStatus || 'Đang upload...'}</span>
-                      <span>{uploadProgress}%</span>
+                      <span>{Math.floor(uploadProgress)}%</span>
                     </div>
                     <div className="upload-progress-track">
                       <div className="upload-progress-fill" style={{ width: `${uploadProgress}%` }} />
                     </div>
+                    {totalBytes > 0 && (
+                      <div className="upload-progress-meta">
+                        <span>
+                          {formatBytes(uploadedBytes)} / {formatBytes(totalBytes)}
+                        </span>
+                        {uploadedBytes < totalBytes && !waitingServer && <span>{speedText}</span>}
+                      </div>
+                    )}
                   </div>
                 )}
 

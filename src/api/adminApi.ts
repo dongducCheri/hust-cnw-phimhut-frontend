@@ -58,40 +58,69 @@ export const adminApi = {
     })
   },
 
-  async uploadEpisodePart(
+  // Dùng XMLHttpRequest thay cho fetch vì fetch chưa báo được tiến độ gửi dữ liệu lên server.
+  // onProgress nhận số byte của phần này đã được trình duyệt gửi đi.
+  uploadEpisodePart(
     episodeId: number,
     uploadId: string,
     partNumber: number,
     chunk: Blob,
     token: string,
     signal?: AbortSignal,
+    onProgress?: (sentBytes: number) => void,
   ): Promise<UploadPartResponse> {
     const query = new URLSearchParams({
       upload_id: uploadId,
       part_number: String(partNumber),
     })
-    const response = await fetch(`${API_BASE_URL}/admin/episodes/${episodeId}/upload/part?${query}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/octet-stream',
-      },
-      body: chunk,
-      signal,
-    })
 
-    if (!response.ok) {
-      let message = `Upload part ${partNumber} thất bại (${response.status})`
-      try {
-        const errData = await response.json()
-        if (errData.error) message = errData.error
-      } catch {
-        // ignore JSON parse error
+    return new Promise<UploadPartResponse>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DOMException('Aborted', 'AbortError'))
+        return
       }
-      throw new Error(message)
-    }
 
-    return response.json()
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', `${API_BASE_URL}/admin/episodes/${episodeId}/upload/part?${query}`)
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+
+      const handleAbortSignal = () => xhr.abort()
+      signal?.addEventListener('abort', handleAbortSignal, { once: true })
+      const cleanup = () => signal?.removeEventListener('abort', handleAbortSignal)
+
+      xhr.upload.onprogress = (event) => {
+        onProgress?.(event.loaded)
+      }
+
+      xhr.onload = () => {
+        cleanup()
+        let data: (UploadPartResponse & { error?: string }) | null
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : null
+        } catch {
+          data = null
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300 && data) {
+          resolve(data)
+          return
+        }
+        reject(new Error(data?.error || `Upload part ${partNumber} thất bại (${xhr.status})`))
+      }
+
+      xhr.onerror = () => {
+        cleanup()
+        reject(new Error(`Mất kết nối khi tải lên phần ${partNumber}, vui lòng thử lại.`))
+      }
+
+      xhr.onabort = () => {
+        cleanup()
+        reject(new DOMException('Aborted', 'AbortError'))
+      }
+
+      xhr.send(chunk)
+    })
   },
 
   async completeEpisodeUpload(
